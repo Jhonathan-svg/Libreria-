@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>El guardián que se ganó mi corazón</title>
 <style>
-:root{--w:300px;--h:calc(var(--w)*1.2941);--gold:#e3b04b;--ink:#10182e;--fg:#e8dcc0;color-scheme:dark;
+:root{--w:300px;--h:calc(var(--w)*1.2941);--t:calc(var(--w)*.16);--gold:#e3b04b;--ink:#10182e;--fg:#e8dcc0;color-scheme:dark;
  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *,*::before,*::after{box-sizing:inherit}
 html,body{height:100%;margin:0}
@@ -35,6 +35,8 @@ body.d3 #view{display:flex}
 .face img{display:block;width:100%;height:100%;pointer-events:none}
 .face.back{transform:rotateY(180deg)}
 .face.blank{background:#0f1a33}
+.spine{position:absolute;left:50%;top:0;width:var(--t);height:var(--h);transform-origin:left center;background:#14263d;backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:opacity .3s}
+.spine img{display:block;width:100%;height:100%;pointer-events:none}
 .face::after{content:"";position:absolute;inset:0;pointer-events:none}
 .face.front::after{background:linear-gradient(90deg,rgba(0,0,0,.4),transparent 9%)}
 .face.back::after{background:linear-gradient(270deg,rgba(0,0,0,.4),transparent 9%)}
@@ -73,7 +75,7 @@ const P=Array.from({length:L.paginas},(_,i)=>`${L.carpeta}/paginas/${String(i+1)
 document.title=L.titulo;
 document.getElementById('titulo').textContent=L.titulo;
 document.getElementById('volver').href='index.html#'+L.id;
-const N=Math.ceil(P.length/2);
+const N=Math.floor(P.length/2)+1;
 const $=id=>document.getElementById(id);
 const reader=$('reader'),book=$('book'),rot=$('rot'),stage=$('stage'),lbl=$('lbl'),prev=$('prev'),next=$('next');
 let mode='pdf',cur=0,side='r',tilt={x:8,y:-18},wasSingle=null;
@@ -87,16 +89,20 @@ const face=(c,s)=>s?`<div class="face ${c}"><img src="${s}" alt="" draggable="fa
 const leaves=[];
 for(let i=0;i<N;i++){
  const l=document.createElement('div');l.className='leaf';
- l.innerHTML=face('front',P[2*i])+face('back',P[2*i+1]);
+ l.innerHTML=face('front',P[2*i])+face('back',i===N-1?L.contraportada:P[2*i+1]);
  book.appendChild(l);leaves.push(l);
 }
+const spine=document.createElement('div');spine.className='spine';
+if(L.lomo){spine.innerHTML=`<img src="${L.lomo}" alt="" draggable="false">`;book.appendChild(spine);}
 const setTilt=()=>{rot.style.transform=`rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`;};
 
 function render(){
  const single=isSingle();
  if(single!==wasSingle){wasSingle=single;tilt.y=single?-8:-18;if(single)side=cur===N?'l':'r';setTilt();}
  if(single){if(cur===0)side='r';if(cur===N)side='l';}
- leaves.forEach((l,i)=>{const f=i<cur;l.style.transform=`translateZ(${f?i:N-i}px) rotateY(${f?-180:0}deg)`;});
+ leaves.forEach((l,i)=>{const f=i<cur;l.style.transform=`translateZ(calc(var(--t) * ${(f?i:N-i)/N})) rotateY(${f?-180:0}deg)`;});
+ spine.style.opacity=cur===0||cur===N?1:0;
+ spine.style.transform=cur===N?'translateZ(var(--t)) rotateY(90deg)':'rotateY(-90deg)';
  const shift=single?(side==='r'?-25:25):(cur===0?-25:cur===N?25:0);
  book.style.transform=`translateX(${shift}%)`;
  const atCover=cur===0&&(!single||side==='r');
@@ -123,7 +129,7 @@ addEventListener('pointermove',e=>{
  if(!down)return;
  const dx=e.clientX-sx,dy=e.clientY-sy;
  if(!drag&&Math.hypot(dx,dy)>6)drag=true;
- if(drag){tilt.y=Math.max(-70,Math.min(70,t0.y+dx*.4));tilt.x=Math.max(-30,Math.min(30,t0.x-dy*.3));setTilt();}
+ if(drag){tilt.y=t0.y+dx*.5;tilt.x=Math.max(-30,Math.min(30,t0.x-dy*.3));setTilt();}
 });
 addEventListener('pointerup',e=>{
  if(!down)return;down=false;
