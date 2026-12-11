@@ -109,7 +109,7 @@ background:radial-gradient(circle at 30% 40%,#bdb597 0 9%,transparent 10%),radia
 @keyframes flash{0%,90%,100%{opacity:0}91%{opacity:.10}92%{opacity:0}93.5%{opacity:.18}95%{opacity:0}}
 .sky{transition:opacity 1.4s ease}
 .sky2{position:fixed;inset:0;z-index:-2;opacity:0;pointer-events:none;overflow:hidden;transition:opacity 1.4s ease;
-background:radial-gradient(ellipse at 15% 5%,rgba(242,184,75,.30),transparent 45%),radial-gradient(ellipse at 90% 100%,rgba(130,65,20,.35),transparent 55%),linear-gradient(180deg,#120b07,#21140b 60%,#2e1c0f)}
+background:radial-gradient(ellipse at 12% 12%,rgba(242,184,75,.22),transparent 40%),radial-gradient(ellipse at 85% 100%,rgba(150,40,80,.35),transparent 55%),linear-gradient(180deg,#060d1c,#0f1d38 55%,#241a35)}
 .sky2::before{content:"";position:absolute;top:-25%;left:-10%;width:65%;height:150%;background:linear-gradient(100deg,transparent 30%,rgba(242,184,75,.08) 46%,transparent 62%);transform-origin:top left;animation:sway 12s ease-in-out infinite alternate}
 @keyframes sway{from{transform:rotate(-4deg)}to{transform:rotate(5deg)}}
 body.leyendo .sky{opacity:0}
@@ -128,11 +128,13 @@ body.novid.sala .sky2{opacity:1}
 @media(prefers-reduced-motion:reduce){.vid{display:none}}
 #rain{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 @media(prefers-reduced-motion:reduce){.cloud,.flash,.moon,.sky2::before{animation:none}}
+#atardecer{position:absolute;inset:0;width:100%;height:100%}
+.sky2::after{content:"";position:absolute;inset:0;background:rgba(20,10,35,.35)}
 </style>
 </head>
 <body>
 <div class="sky" aria-hidden="true"><div class="moon"></div><div class="cloud c1"></div><div class="cloud c2"></div><div class="cloud c3"></div><div class="flash"></div></div>
-<div class="sky2" aria-hidden="true"></div>
+<div class="sky2" aria-hidden="true"><canvas id="atardecer"></canvas></div>
 <video class="vid" id="vcafe" src="fondo-biblioteca.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true" onerror="document.body.classList.add('novid')"></video>
 <video class="vid" id="vcastle" src="fondo-galeria.mp4" muted loop playsinline preload="none" aria-hidden="true" onerror="document.body.classList.add('novid')"></video>
 <div class="veil" aria-hidden="true"></div>
@@ -199,30 +201,112 @@ body.novid.sala .sky2{opacity:1}
         ctx.beginPath(); ctx.ellipse(s.x, s.y, s.r, s.r * .35, 0, 0, 6.28); ctx.stroke();
       }
     }
-    if (mix > 0){
-      ctx.globalAlpha = mix;
-      for (const m of dust){
-        m.p += .01; m.y -= m.v; m.x += Math.sin(m.p) * .2;
-        if (m.y < -5){ m.y = h + 5; m.x = Math.random() * w; }
-        ctx.fillStyle = `rgba(255,226,160,${m.a})`;
-        ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, 6.28); ctx.fill();
-      }
-      for (const f of fly){
-        f.p += f.s;
-        f.x += Math.sin(f.p * .7) * .35 + f.vx; f.y += Math.cos(f.p * .5) * .3 - .08;
-        if (f.y < -10) f.y = h + 10; if (f.x < -10) f.x = w + 10; if (f.x > w + 10) f.x = -10;
-        const al = .35 + .65 * Math.max(0, Math.sin(f.p));
-        const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r * 7);
-        g.addColorStop(0, `rgba(255,214,120,${al})`); g.addColorStop(.25, `rgba(242,184,75,${al * .45})`); g.addColorStop(1, "rgba(242,184,75,0)");
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 7, 0, 6.28); ctx.fill();
-      }
-    }
     ctx.globalAlpha = 1;
     if (!still) requestAnimationFrame(frame);
   }
   addEventListener("resize", () => { resize(); resizeExtra(); if (still) frame(); });
   addEventListener("hashchange", () => { if (still) frame(); });
   resize(); resizeExtra(); frame();
+})();
+</script>
+<script>
+/* atardecer con pétalos */
+(()=>{
+const c=document.getElementById('atardecer'),x=c.getContext('2d');
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W,H,S,petals,lights,stars;
+const R=(a,b)=>a+Math.random()*(b-a);
+
+function petal(inicio){
+  const z=R(.35,1);
+  return {x:R(-.1,1)*W,y:inicio?R(0,H):-30,z,r:(5+9*z)*S,
+    a:R(0,6.28),giro:R(-.5,.5),f:R(0,6.28),v:R(.7,1.2),
+    color:['#f6b8c4','#ee9db1','#fbd3d4','#d9839f'][Math.random()*4|0]};
+}
+function resize(){
+  const d=Math.min(devicePixelRatio||1,2);
+  W=innerWidth;H=innerHeight;S=Math.max(.7,Math.min(1.4,Math.min(W,H)/700));
+  c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);
+  const n=Math.min(60,W*H/22000|0);
+  petals=Array.from({length:n},()=>petal(true)).sort((a,b)=>a.z-b.z);
+  lights=Array.from({length:22},()=>({x:R(0,W),y:R(H*.55,H),r:R(1.5,3.5)*S,f:R(0,6.28),v:R(.2,.6)}));
+  stars=Array.from({length:70},()=>({x:R(0,W),y:R(0,H*.5),r:R(.4,1.2),f:R(0,6.28)}));
+}
+function glow(px,py,r,rgb,al){
+  const g=x.createRadialGradient(px,py,0,px,py,r);
+  g.addColorStop(0,`rgba(${rgb},${al})`);g.addColorStop(1,`rgba(${rgb},0)`);
+  x.fillStyle=g;x.fillRect(px-r,py-r,r*2,r*2);
+}
+function hill(base,amp,fase,color){
+  x.beginPath();x.moveTo(0,H);
+  for(let i=0;i<=80;i++){
+    const u=i/80;
+    x.lineTo(u*W,H*base+Math.sin(u*4+fase)*H*amp+Math.sin(u*9+fase*2)*H*amp*.3);
+  }
+  x.lineTo(W,H);x.fillStyle=color;x.fill();
+}
+function draw(ms){
+  const t=ms/1000;
+  const sky=x.createLinearGradient(0,0,0,H);
+  sky.addColorStop(0,'#2b2147');sky.addColorStop(.4,'#634478');
+  sky.addColorStop(.68,'#c4728c');sky.addColorStop(.85,'#f2b49a');
+  x.fillStyle=sky;x.fillRect(0,0,W,H);
+
+  for(const s of stars){
+    x.globalAlpha=(.35+.35*Math.sin(t*.8+s.f))*(1-s.y/(H*.5));
+    x.fillStyle='#fff4ea';x.beginPath();x.arc(s.x,s.y,s.r,0,6.28);x.fill();
+  }
+  x.globalAlpha=1;
+
+  const mx=W*.91,my=H*.2,mr=34*S;
+  glow(mx,my,mr*6,'255,224,214',.28+.04*Math.sin(t*.5));
+  x.fillStyle='#fff0e4';x.beginPath();x.arc(mx,my,mr,0,6.28);x.fill();
+
+  // bruma que se desliza muy despacio
+  for(let i=0;i<4;i++){
+    const px=((i*.31+t*.004*(1+i*.3))%1.4-.2)*W;
+    x.save();x.translate(px,H*(.58+i*.06));x.scale(4,1);
+    glow(0,0,H*.08,'255,206,200',.2);x.restore();
+  }
+  hill(.76,.035,1,'#8d5680');
+  hill(.83,.03,3.4,'#5b3866');
+  hill(.91,.022,5.2,'#32214a');
+
+  for(const l of lights){
+    const px=l.x+Math.sin(t*l.v+l.f)*18,py=l.y+Math.cos(t*l.v*.8+l.f)*12;
+    const al=.5+.5*Math.sin(t*l.v*2+l.f);
+    glow(px,py,l.r*6,'255,214,160',al*.5);
+  }
+
+  const dt=Math.min((ms-(draw.prev??ms))/1000,.05);draw.prev=ms;
+  const viento=14+10*Math.sin(t*.23);
+  petals.forEach((p,i)=>{
+    p.y+=(18+28*p.z)*p.v*dt;
+    p.x+=(viento*p.z+Math.sin(t*.9+p.f)*16)*dt;
+    p.a+=p.giro*dt;
+    if(p.y>H+30||p.x>W+30){
+      const q=petal(false);q.z=p.z;q.r=p.r;
+      if(p.x>W+30){q.x=-20;q.y=R(0,H*.7);}
+      petals[i]=q;
+    }
+    const r=p.r;
+    x.save();x.translate(p.x,p.y);x.rotate(p.a);
+    x.scale(1,.35+.65*Math.abs(Math.cos(t*.7*p.v+p.f)));
+    x.globalAlpha=.35+.55*p.z;x.fillStyle=p.color;
+    x.beginPath();x.moveTo(0,r);
+    x.bezierCurveTo(-r*1.2,r*.3,-r*.8,-r,-r*.2,-r*.75);
+    x.quadraticCurveTo(0,-r*.55,r*.2,-r*.75);
+    x.bezierCurveTo(r*.8,-r,r*1.2,r*.3,0,r);
+    x.fill();x.restore();
+  });
+  }
+function bucle(ms){
+  if(document.body.classList.contains('leyendo'))draw(ms);
+  if(!calm)requestAnimationFrame(bucle);
+}
+addEventListener('resize',()=>{resize();if(calm)draw(0);});
+addEventListener('hashchange',()=>{if(calm)draw(0);});
+resize();if(calm)draw(0);else requestAnimationFrame(bucle);
 })();
 </script>
 <script src="libros.js"></script>
