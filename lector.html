@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>El guardián que se ganó mi corazón</title>
 <style>
-:root{--w:300px;--h:calc(var(--w)*1.2941);--t:calc(var(--w)*.16);--gold:#e3b04b;--ink:#10182e;--fg:#e8dcc0;color-scheme:dark;
+:root{--w:300px;--hr:1.2941;--h:calc(var(--w)*var(--hr));--t:calc(var(--w)*var(--gr,.16));--gold:#e3b04b;--ink:#10182e;--fg:#e8dcc0;color-scheme:dark;
  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *,*::before,*::after{box-sizing:inherit}
 html,body{height:100%;margin:0}
@@ -21,7 +21,7 @@ body.pdf #bpdf,body.d3 #b3d{background:var(--gold);color:var(--ink)}
 :focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 
 #reader{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:4px 12px 28px;touch-action:pan-y pinch-zoom}
-#reader img{display:block;width:min(100%,860px);aspect-ratio:612/792;height:auto;margin:0 auto 14px;background:#f6f1e6;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+#reader img{display:block;width:min(100%,860px);aspect-ratio:var(--ar,612/792);height:auto;margin:0 auto 14px;background:#f6f1e6;box-shadow:0 4px 18px rgba(0,0,0,.4)}
 #view{flex:1;min-height:0;flex-direction:column;align-items:center}
 body.pdf #view{display:none}
 body.d3 #reader{display:none}
@@ -34,7 +34,7 @@ body.d3 #view{display:flex}
 .face{position:absolute;inset:0;overflow:hidden;background:#f6f1e6;backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .face img{display:block;width:100%;height:100%;pointer-events:none}
 .face.back{transform:rotateY(180deg)}
-.face.blank{background:#0f1a33}
+.face.blank{background:var(--blank,#0f1a33)}
 .spine{position:absolute;left:50%;top:0;width:var(--t);height:var(--h);transform-origin:left center;background:#14263d;backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:opacity .3s}
 .spine img{display:block;width:100%;height:100%;pointer-events:none}
 .face::after{content:"";position:absolute;inset:0;pointer-events:none}
@@ -44,6 +44,12 @@ body.d3 #view{display:flex}
 .ui button{width:46px;height:46px;border-radius:50%;border:0;background:var(--gold);color:var(--ink);font-size:1.6rem;line-height:1;padding:0 0 3px}
 .ui button:disabled{opacity:.35;cursor:default}
 #lbl{min-width:9em;text-align:center}
+/* video de fondo (solo para libros con fondoVideo) */
+#fondo{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;pointer-events:none;display:none}
+#velo{position:fixed;inset:0;z-index:-1;pointer-events:none;display:none;background:linear-gradient(180deg,rgba(6,12,22,.38),rgba(6,12,22,.55))}
+body.conv{background:#04070f}
+body.conv #fondo,body.conv #velo{display:block}
+@media (prefers-reduced-motion:reduce){#fondo{display:none!important}}
 #intro{position:fixed;inset:0;z-index:20;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;cursor:pointer;background:radial-gradient(ellipse at 50% 65%,#2a3550,#0b1428 55%,#04070f);transition:opacity .9s}
 #intro.fin{opacity:0;pointer-events:none}
 #intro i{position:absolute;top:-12vh;width:1px;height:9vh;background:linear-gradient(transparent,rgba(170,200,255,.5));animation:lluvia linear infinite}
@@ -61,6 +67,8 @@ body.d3 #view{display:flex}
 </style>
 </head>
 <body class="pdf">
+<video id="fondo" muted loop playsinline preload="auto" aria-hidden="true"></video>
+<div id="velo" aria-hidden="true"></div>
 <header>
  <a id="volver" class="volver" href="index.html">Volver a la biblioteca</a>
  <h1 id="titulo"></h1>
@@ -89,6 +97,17 @@ const P=Array.from({length:L.paginas},(_,i)=>`${L.carpeta}/paginas/${String(i+1)
 document.title=L.titulo;
 document.getElementById('titulo').textContent=L.titulo;
 document.getElementById('volver').href='index.html#'+L.id;
+const AR=L.proporcion||612/792;
+const root=document.documentElement.style;
+root.setProperty('--hr',String(1/AR));root.setProperty('--ar',String(AR));
+if(L.grosor)root.setProperty('--gr',String(L.grosor));
+if(L.hojaBlanca)root.setProperty('--blank',L.hojaBlanca);
+if(L.fondoVideo){
+ const v=document.getElementById('fondo');
+ v.addEventListener('error',()=>document.body.classList.remove('conv'));
+ v.src=L.fondoVideo;document.body.classList.add('conv');
+ v.play().catch(()=>{});
+}
 const N=Math.floor(P.length/2)+1;
 const $=id=>document.getElementById(id);
 const reader=$('reader'),book=$('book'),rot=$('rot'),stage=$('stage'),lbl=$('lbl'),prev=$('prev'),next=$('next');
@@ -123,7 +142,7 @@ function render(){
  lbl.textContent=atCover?'Portada':cur===N?'Contraportada':single?`Pág. ${side==='r'?2*cur+1:2*cur} de ${P.length}`:`Págs. ${2*cur}–${2*cur+1} de ${P.length}`;
  prev.disabled=atCover;next.disabled=cur===N;
  const W=stage.clientWidth,H=stage.clientHeight;
- if(W&&H){const w=single?Math.min(W*.9,H*.9/1.2941):Math.min(W*.42,H*.88/1.2941,460);
+ if(W&&H){const w=single?Math.min(W*.9,H*.9*AR):Math.min(W*.42,H*.88*AR,460);
   document.documentElement.style.setProperty('--w',Math.max(120,w)+'px');}
 }
 
@@ -154,7 +173,7 @@ addEventListener('pointerup',e=>{
 
 /* cambiar de modo */
 function setMode(m){
- mode=m;document.body.className=m;
+ mode=m;document.body.classList.remove('pdf','d3');document.body.classList.add(m);
  try{history.replaceState(null,'','#'+(m==='pdf'?'pdf':'3d'));}catch(e){}
  if(m==='d3')render();
 }
@@ -168,10 +187,13 @@ setMode(location.hash==='#3d'?'d3':location.hash==='#pdf'?'pdf':(isSingle()?'pdf
 
 /* animación de entrada */
 const intro=document.createElement('div');intro.id='intro';
-intro.innerHTML='<p class="a">Una historia de amor y valentía</p><p class="t"></p><p class="c">♥</p><small>Toca para abrir el libro</small>';
+const SIM=(L.intro&&L.intro.simbolo)||'♥';
+intro.innerHTML='<p class="a"></p><p class="t"></p><p class="c"></p><small>Toca para abrir el libro</small>';
+intro.querySelector('.a').textContent=(L.intro&&L.intro.frase)||'Una historia de amor y valentía';
+intro.querySelector('.c').textContent=SIM;
 intro.querySelector('.t').textContent=L.titulo;
 for(let i=0;i<70;i++){const g=document.createElement('i');g.style.cssText=`left:${Math.random()*100}%;animation-duration:${.7+Math.random()*.8}s;animation-delay:-${Math.random()*2}s`;intro.prepend(g);}
-for(let i=0;i<14;i++){const h=document.createElement('b');h.textContent='♥';h.style.cssText=`left:${Math.random()*95}%;font-size:${12+Math.random()*18}px;animation-delay:${Math.random()*4}s`;intro.prepend(h);}
+for(let i=0;i<14;i++){const h=document.createElement('b');h.textContent=SIM;h.style.cssText=`left:${Math.random()*95}%;font-size:${12+Math.random()*18}px;animation-delay:${Math.random()*4}s`;intro.prepend(h);}
 document.body.appendChild(intro);
 const abrir=()=>{intro.classList.add('fin');setTimeout(()=>intro.remove(),900);};
 intro.onpointerup=e=>{e.stopPropagation();abrir();};
